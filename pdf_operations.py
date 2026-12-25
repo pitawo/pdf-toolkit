@@ -157,9 +157,8 @@ def parse_page_numbers(page_string, total_pages):
                 start, end = part.split('-')
                 start = int(start)
                 end = int(end)
-                for i in range(start, end + 1):
-                    if 1 <= i <= total_pages:
-                        pages.add(i)
+                # 総ページ数の範囲に丸めてから数える（巨大な範囲を入れられても止まらない）
+                pages.update(range(max(start, 1), min(end, total_pages) + 1))
             except ValueError:
                 continue
         else:
