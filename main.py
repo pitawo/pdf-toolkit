@@ -76,8 +76,8 @@ def render_convert_combine_tab():
     # セッションステートの初期化
     if 'uploaded_files' not in st.session_state:
         st.session_state.uploaded_files = []
-    if 'uploaded_files_raw' not in st.session_state:
-        st.session_state.uploaded_files_raw = []
+    if 'uploaded_file_ids' not in st.session_state:
+        st.session_state.uploaded_file_ids = set()
     if 'converted_files' not in st.session_state:
         st.session_state.converted_files = []
     if 'combined_pdf' not in st.session_state:
@@ -100,10 +100,9 @@ def render_convert_combine_tab():
 
     def remove_file(idx):
         if idx < len(st.session_state.uploaded_files):
-            file = st.session_state.uploaded_files[idx]
+            # 取り込み済みの記録（uploaded_file_ids）は消さない。アップローダー側には
+            # ファイルが残っているので、消すと次の再実行で取り込み直されて一覧に戻る
             st.session_state.uploaded_files.pop(idx)
-            if file in st.session_state.uploaded_files_raw:
-                st.session_state.uploaded_files_raw.remove(file)
             st.rerun()
 
     st.info("📌 対応形式: JPG, PNG, PDF, Excel, Word, PowerPoint, OpenDocument")
@@ -120,20 +119,22 @@ def render_convert_combine_tab():
 
     if new_files:
         for file in new_files:
-            if file not in st.session_state.uploaded_files_raw:
+            if file.file_id not in st.session_state.uploaded_file_ids:
                 st.session_state.uploaded_files.append(file)
-                st.session_state.uploaded_files_raw.append(file)
+                st.session_state.uploaded_file_ids.add(file.file_id)
 
     if not st.session_state.uploaded_files:
         st.info("📥 ファイルをアップロードしてください。")
         return
 
-    # 変換結果はすべてメモリ上に保持するので、合計サイズが大きいときは先に知らせる
+    # 変換結果はすべてメモリ上に保持するので、合計サイズが上限を超えたら変換させない。
+    # ここで return すると下の「削除」ボタンまで消えて減らせなくなるため、変換だけを止める
     uploaded_mb = total_size_mb(st.session_state.uploaded_files)
-    if uploaded_mb > MAX_TOTAL_UPLOAD_MB:
-        st.warning(
-            "アップロードの合計が %.0fMB あります。%dMB を超えると処理に失敗することがあります。"
-            "ファイルを分けてお試しください。" % (uploaded_mb, MAX_TOTAL_UPLOAD_MB)
+    over_limit = uploaded_mb > MAX_TOTAL_UPLOAD_MB
+    if over_limit:
+        st.error(
+            "アップロードの合計が上限の %dMB を超えているため変換できません（現在 約%.1fMB）。"
+            "下の一覧からファイルを削除して減らしてください。" % (MAX_TOTAL_UPLOAD_MB, uploaded_mb)
         )
 
     # Office 文書の変換には LibreOffice が要る。実行してから失敗するより先に伝える
@@ -172,7 +173,8 @@ def render_convert_combine_tab():
     combined_filename = col1.text_input("📄 結合後のファイル名", value="combined_document", disabled=not combine_option)
     add_page_numbers_option = col2.checkbox("🔢 ページ番号を追加する", value=False)
 
-    if st.button("🚀 変換を開始", type="primary", key="convert_start"):
+    start = st.button("🚀 変換を開始", type="primary", key="convert_start", disabled=over_limit)
+    if start and not over_limit:
         from file_converter_libreoffice import convert_to_pdf
 
         with st.spinner("⏳ 処理中..."):
