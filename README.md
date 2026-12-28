@@ -8,6 +8,7 @@ Streamlitで作成されたWebアプリケーションです。様々なファ�
 - **PDF結合**: 複数のPDFファイルを1つに結合
 - **ページ番号追加**: PDFにページ番号（1/10形式）を追加
 - **順序変更**: アップロードしたファイルの順序を自由に変更
+- **PDF分割・ページ抽出・ページ回転・透かし追加**: それぞれのタブから
 
 ## 扱えないファイル
 
@@ -28,7 +29,7 @@ Streamlitで作成されたWebアプリケーションです。様々なファ�
 
 ## 使い方
 
-1. サイドバーからファイルをアップロード
+1. 「変換・結合」タブでファイルをアップロード
 2. ファイルリストで順番を調整（上下ボタンで移動、削除も可能）
 3. オプションを設定
    - 「PDFを結合する」: 複数ファイルを1つのPDFにまとめる
@@ -67,6 +68,17 @@ streamlit run main.py
 
 ブラウザで `http://localhost:8501` にアクセスしてください。
 
+### Docker での実行
+
+LibreOffice と日本語フォントも一緒に入ります。
+
+```bash
+docker build -t pdf-toolkit .
+docker run --rm -p 8080:8080 pdf-toolkit
+```
+
+ブラウザで `http://localhost:8080` にアクセスしてください。
+
 ## ファイル構成
 
 ```
@@ -76,6 +88,7 @@ streamlit run main.py
 ├── file_converter_libreoffice.py # ファイル変換処理（LibreOffice連携）
 ├── requirements.txt             # Python依存パッケージ
 ├── packages.txt                 # Streamlit Cloud用システムパッケージ
+├── Dockerfile                   # コンテナで動かすための設定
 └── .gitignore
 ```
 

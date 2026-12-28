@@ -5,3 +5,8 @@ maxUploadSize = 100
 
 [browser]
 gatherUsageStats = false
+
+[client]
+# アプリ側で捕まえられなかった例外を、Streamlit がそのまま画面に出さないようにする。
+# 既定の "full" だとトレースバックごと表示され、ファイルのパスや内部構造が見える。
+showErrorDetails = "none"

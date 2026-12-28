@@ -24,6 +24,33 @@ from app_utils import (
 
 OFFICE_EXTENSIONS = ('.xlsx', '.xls', '.docx', '.doc', '.pptx', '.ppt', '.odt', '.ods', '.odp')
 
+# スマホ幅の見た目。ファイル一覧の行（4列）だけ、名前の下にボタンを横に並べる
+MOBILE_CSS = """
+<style>
+[data-testid="stMain"] [data-testid="stText"] { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+    [data-testid="stMainBlockContainer"] { padding-top: 3.5rem; }
+    [data-testid="stMain"] h1 { font-size: 1.5rem; padding: 0.25rem 0; }
+    [data-testid="stMain"] h3 { font-size: 1.15rem; }
+    [data-testid="stMain"] hr { margin: 1rem 0; }
+    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(4)) {
+        gap: 0.5rem;
+        padding-bottom: 0.75rem;
+        border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+    }
+    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(4)) > [data-testid="stColumn"] {
+        flex: 1 1 calc(33.3% - 0.5rem);
+        min-width: calc(33.3% - 0.5rem);
+    }
+    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(4)) > [data-testid="stColumn"]:first-child {
+        flex-basis: 100%;
+    }
+    [data-testid="stMain"] [data-testid="stButton"] button,
+    [data-testid="stMain"] [data-testid="stDownloadButton"] button { min-height: 2.75rem; }
+}
+</style>
+"""
+
 
 @st.cache_resource
 def libreoffice_available():
@@ -39,6 +66,7 @@ def main():
         layout="wide"
     )
 
+    st.html(MOBILE_CSS)
     st.title("📄 PDF変換・結合ツール")
 
     # タブを作成

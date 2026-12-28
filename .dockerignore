@@ -1,0 +1,19 @@
+.git
+.gitignore
+.dockerignore
+Dockerfile
+__pycache__/
+*.py[cod]
+.env
+.venv/
+venv/
+*.log
+logs/
+.streamlit/secrets.toml
+
+# Windows 用の起動スクリプト。Linux のコンテナでは使わない
+PDF.bat
+
+# Streamlit Cloud が apt パッケージを読むためのファイル。
+# Docker では Dockerfile 側で入れるので不要
+packages.txt

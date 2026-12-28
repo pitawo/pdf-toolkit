@@ -3,6 +3,28 @@ import os
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter, landscape
 from reportlab.lib.colors import Color
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+from reportlab.pdfbase.ttfonts import TTFont
+
+# Dockerfile で入れている IPAex ゴシックの場所
+JAPANESE_FONT_PATH = "/usr/share/fonts/opentype/ipaexfont-gothic/ipaexg.ttf"
+
+
+def watermark_font(text):
+    """透かしの文字を表示できるフォント名を返す。
+
+    Helvetica には日本語の字形がなく、そのまま使うと四角になる。
+    """
+    if text.isascii():
+        return "Helvetica-Bold"
+    if os.path.exists(JAPANESE_FONT_PATH):
+        pdfmetrics.registerFont(TTFont("IPAexGothic", JAPANESE_FONT_PATH))
+        return "IPAexGothic"
+    # フォントを入れていない環境では、PDF を開く側の日本語フォントに任せる
+    pdfmetrics.registerFont(UnicodeCIDFont("HeiseiKakuGo-W5"))
+    return "HeiseiKakuGo-W5"
+
 
 def combine_pdfs(pdf_paths, output_path):
     """
@@ -231,6 +253,8 @@ def add_watermark(pdf_path, watermark_text, output_path=None, font_size=50, opac
     # 一時的な透かしPDFのパス
     temp_watermark_path = pdf_path.replace('.pdf', '_temp_watermark.pdf')
 
+    font_name = watermark_font(watermark_text)
+
     # 透かし用のPDFを作成
     c = canvas.Canvas(temp_watermark_path)
 
@@ -244,7 +268,7 @@ def add_watermark(pdf_path, watermark_text, output_path=None, font_size=50, opac
 
         # 透明度を設定
         c.setFillColor(Color(0.5, 0.5, 0.5, alpha=opacity))
-        c.setFont("Helvetica-Bold", font_size)
+        c.setFont(font_name, font_size)
 
         # ページの中央に透かしを配置
         c.translate(width / 2, height / 2)
