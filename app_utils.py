@@ -6,18 +6,22 @@
 
   1. ファイル名を安全にする（ブラウザから来る名前をそのままパスに使わない）
   2. PDF を開けなかった理由を日本語で返す（ライブラリの英語例外をそのまま出さない）
-  3. 同名ファイルの衝突を避ける
+  3. 同名ファイルの衝突を避ける（保存名は通し番号にする）
 """
 import io
 import os
 import re
 
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 
 # ファイル名に使えない文字（Windows の禁止文字と制御文字）
 _UNSAFE_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
-MAX_TOTAL_UPLOAD_MB = 100
+MAX_TOTAL_UPLOAD_MB = 20
+
+
+class ConversionBusy(Exception):
+    """ほかの変換が終わらず、順番が回ってこなかった。"""
 
 
 def safe_filename(name, default="upload"):
@@ -33,23 +37,15 @@ def safe_filename(name, default="upload"):
     return name or default
 
 
-def unique_path(directory, filename, used=None):
-    """同名ファイルが既にある場合に連番を付けて衝突を避ける。"""
-    used = used if used is not None else set()
-    stem, ext = os.path.splitext(filename)
-    candidate = filename
-    index = 2
-    while candidate in used or os.path.exists(os.path.join(directory, candidate)):
-        candidate = "%s_%d%s" % (stem, index, ext)
-        index += 1
-    used.add(candidate)
-    return os.path.join(directory, candidate)
+def save_upload(uploaded_file, temp_dir, index=1, data=None):
+    """アップロードされたファイルを一時ディレクトリへ安全に保存し、パスを返す。
 
-
-def save_upload(uploaded_file, temp_dir, used=None, data=None):
-    """アップロードされたファイルを一時ディレクトリへ安全に保存し、パスを返す。"""
+    保存名は「通し番号＋小文字の拡張子」にする。元の名前を使うと、
+    photo.jpg と photo.png がどちらも photo.pdf になって上書きし合う。
+    """
     filename = safe_filename(getattr(uploaded_file, "name", ""), default="upload.pdf")
-    path = unique_path(temp_dir, filename, used)
+    ext = os.path.splitext(filename)[1].lower() or ".pdf"
+    path = os.path.join(temp_dir, "%03d%s" % (index, ext))
     with open(path, "wb") as f:
         f.write(data if data is not None else uploaded_file.getvalue())
     return path
@@ -74,6 +70,8 @@ def describe_error(exc):
         return "このPDFの暗号化方式に対応していません。保護を解除したファイルをアップロードしてください。"
     if isinstance(exc, FileNotFoundError):
         return "処理中にファイルを見つけられませんでした。もう一度お試しください。"
+    if isinstance(exc, ConversionBusy):
+        return "ほかの方の変換と重なっています。少し待ってから、もう一度お試しください。"
     if "TimeoutExpired" in name:
         return "変換に時間がかかりすぎたため中断しました。ファイルを小さくして試してください。"
     if isinstance(exc, MemoryError):
@@ -89,7 +87,7 @@ def read_pdf(data):
         # ページ数の取得まで行って初めて「開けた」と判断する
         len(reader.pages)
         return reader, None
-    except Exception as e:  # PyPDF2 は例外の種類が多いのでまとめて受ける
+    except Exception as e:  # pypdf は例外の種類が多いのでまとめて受ける
         return None, describe_error(e)
 
 

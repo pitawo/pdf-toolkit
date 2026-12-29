@@ -1,6 +1,6 @@
 # 動作確認: Python 3.11.16（Dockerfile と同じ）
 # 再ビルドで別の版が入らないよう、動作確認した版に固定している
 streamlit==1.64.0
-PyPDF2==3.0.1
+pypdf==7.4.2
 reportlab==5.0.1
 Pillow==12.3.0

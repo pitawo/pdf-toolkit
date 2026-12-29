@@ -1,4 +1,4 @@
-from PyPDF2 import PdfMerger, PdfReader, PdfWriter
+from pypdf import PdfReader, PdfWriter
 import os
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter, landscape
@@ -30,7 +30,7 @@ def combine_pdfs(pdf_paths, output_path):
     """
     複数のPDFファイルを1つに結合する
     """
-    merger = PdfMerger()
+    merger = PdfWriter()
 
     for pdf_path in pdf_paths:
         merger.append(pdf_path)
@@ -80,14 +80,11 @@ def add_page_numbers(pdf_path):
     c.save()
 
     # ページ番号PDFと元のPDFを結合
-    writer = PdfWriter()
+    writer = PdfWriter(clone_from=reader)
     number_reader = PdfReader(temp_number_path)
 
-    for i in range(total_pages):
-        page = reader.pages[i]
-        number_page = number_reader.pages[i]
+    for page, number_page in zip(writer.pages, number_reader.pages):
         page.merge_page(number_page)
-        writer.add_page(page)
 
     with open(output_path, 'wb') as f:
         writer.write(f)
@@ -247,7 +244,7 @@ def add_watermark(pdf_path, watermark_text, output_path=None, font_size=50, opac
         output_path = pdf_path.replace('.pdf', '_watermarked.pdf')
 
     reader = PdfReader(pdf_path)
-    writer = PdfWriter()
+    writer = PdfWriter(clone_from=reader)
     total_pages = len(reader.pages)
 
     # 一時的な透かしPDFのパス
@@ -283,11 +280,8 @@ def add_watermark(pdf_path, watermark_text, output_path=None, font_size=50, opac
     # 透かしPDFを元のPDFにマージ
     watermark_reader = PdfReader(temp_watermark_path)
 
-    for i in range(total_pages):
-        page = reader.pages[i]
-        watermark_page = watermark_reader.pages[i]
+    for page, watermark_page in zip(writer.pages, watermark_reader.pages):
         page.merge_page(watermark_page)
-        writer.add_page(page)
 
     with open(output_path, 'wb') as f:
         writer.write(f)

@@ -1,15 +1,54 @@
 import logging
 import os
 import pathlib
-import shutil
+import signal
 import subprocess
 import sys
+import threading
 import time
 
 from PIL import Image
 
+from app_utils import ConversionBusy
+
 # 変換の経過は標準出力ではなくログに出す（公開環境で画面やログを汚さないため）
 logger = logging.getLogger(__name__)
+
+# 変換は重いので、サーバー全体で同時に1件だけ動かす
+_conversion_slot = threading.Semaphore(1)
+WAIT_SECONDS = 60
+CONVERT_SECONDS = 60
+
+
+def run_conversion(cmd):
+    """変換コマンドを1件ずつ実行する。時間切れなら子プロセスごと止める。
+
+    soffice は本体（soffice.bin）を別プロセスで起動するので、
+    subprocess.run の timeout では本体が残る。
+    """
+    if not _conversion_slot.acquire(timeout=WAIT_SECONDS):
+        raise ConversionBusy()
+    try:
+        options = {}
+        if sys.platform == 'win32':
+            options['creationflags'] = subprocess.CREATE_NO_WINDOW
+        else:
+            options['start_new_session'] = True
+
+        process = subprocess.Popen(
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **options)
+        try:
+            stdout, stderr = process.communicate(timeout=CONVERT_SECONDS)
+        except subprocess.TimeoutExpired:
+            if sys.platform == 'win32':
+                process.kill()
+            else:
+                os.killpg(process.pid, signal.SIGKILL)
+            process.communicate()
+            raise
+        return process.returncode, stdout, stderr
+    finally:
+        _conversion_slot.release()
 
 
 def check_libreoffice_installation():
@@ -140,25 +179,9 @@ def convert_to_pdf(input_path, output_dir):
                 input_path
             ]
 
-            # Windowsでコンソールウィンドウを非表示にする
-            startupinfo = None
-            if sys.platform == 'win32':
-                startupinfo = subprocess.STARTUPINFO()
-                startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-                startupinfo.wShowWindow = subprocess.SW_HIDE
-
-            result = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=60,
-                startupinfo=startupinfo,
-                creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0
-            )
-
-            if result.returncode != 0:
-                error_msg = result.stderr if result.stderr else result.stdout
-                raise Exception(f"LibreOffice変換エラー (終了コード: {result.returncode}): {error_msg}")
+            returncode, stdout, stderr = run_conversion(cmd)
+            if returncode != 0:
+                raise Exception(f"LibreOffice変換エラー (終了コード: {returncode}): {stderr or stdout}")
 
         else:
             raise Exception(f"サポートされていないファイル形式: {file_ext}")
@@ -175,8 +198,8 @@ def convert_to_pdf(input_path, output_dir):
 
         return output_path
 
-    except subprocess.TimeoutExpired:
-        raise Exception(f"LibreOfficeでの変換がタイムアウトしました: {input_path}")
+    except (subprocess.TimeoutExpired, ConversionBusy):
+        raise
     except Exception as e:
         raise Exception(f"ファイル {input_path} のPDF変換エラー: {e}")
 

@@ -17,6 +17,7 @@ Streamlitで作成されたWebアプリケーションです。様々なファ�
 - パスワードで保護されたPDF（保護を解除してからアップロードする）
 - 壊れているPDF・PDF以外の中身を持つファイル
 - 中身が空のファイル
+- 合計が 20MB を超えるもの
 
 ## 対応ファイル形式
 
@@ -95,7 +96,7 @@ docker run --rm -p 8080:8080 pdf-toolkit
 ## 技術スタック
 
 - **フロントエンド**: Streamlit
-- **PDF処理**: PyPDF2, ReportLab
+- **PDF処理**: pypdf, ReportLab
 - **画像処理**: Pillow
 - **Office文書変換**: LibreOffice (headlessモード)
 

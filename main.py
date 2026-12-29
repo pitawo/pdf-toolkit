@@ -69,6 +69,8 @@ def main():
     st.html(MOBILE_CSS)
     st.title("📄 PDF変換・結合ツール")
 
+    st.caption("⚠️ 公開デモです。個人情報や社外秘のファイルは入れないでください。")
+
     # タブを作成
     tab1, tab2, tab3, tab4, tab5 = st.tabs([
         "🔄 変換・結合",
@@ -214,12 +216,11 @@ def render_convert_combine_tab():
 
                     # 変換後の PDF のパスを順番どおりに保持する
                     converted_pdf_paths = []
-                    used_names = set()
 
-                    for uploaded_file in st.session_state.uploaded_files:
+                    for index, uploaded_file in enumerate(st.session_state.uploaded_files, 1):
                         # ファイル名はブラウザから来る値なので、そのままパスに使わない。
-                        # 同名が複数あると上書きされてしまうため連番も付ける。
-                        temp_path = save_upload(uploaded_file, temp_dir, used_names)
+                        # 名前が重なると上書きされてしまうため、保存名は通し番号にする。
+                        temp_path = save_upload(uploaded_file, temp_dir, index)
 
                         if not os.path.exists(temp_path):
                             raise FileNotFoundError("一時ファイルを作成できませんでした")
@@ -239,14 +240,14 @@ def render_convert_combine_tab():
                         with open(pdf_path, "rb") as pdf_file:
                             pdf_bytes = pdf_file.read()
                         st.session_state.converted_files.append({
-                            "name": os.path.basename(pdf_path),
+                            "name": os.path.splitext(safe_filename(uploaded_file.name))[0] + ".pdf",
                             "data": pdf_bytes
                         })
 
                     if combine_option:
                         # 結合処理（ファイル名は利用者の入力なので安全な形に直す）
                         safe_stem = safe_filename(combined_filename, default="combined_document")
-                        combined_pdf_temp = os.path.join(temp_dir, f"{safe_stem}.pdf")
+                        combined_pdf_temp = os.path.join(temp_dir, "combined.pdf")
                         combine_pdfs(converted_pdf_paths, combined_pdf_temp)
 
                         if add_page_numbers_option:
@@ -328,10 +329,11 @@ def render_split_tab():
                         output_paths = split_pdf(temp_path, temp_dir)
 
                         # ZIPファイルを作成
+                        stem = os.path.splitext(safe_filename(uploaded_file.name))[0]
                         zip_buffer = io.BytesIO()
                         with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
-                            for path in output_paths:
-                                zip_file.write(path, os.path.basename(path))
+                            for page, path in enumerate(output_paths, 1):
+                                zip_file.write(path, f"{stem}_page_{page}.pdf")
 
                         zip_buffer.seek(0)
                         st.session_state.split_result = {
